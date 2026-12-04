@@ -1,30 +1,43 @@
 # Analyse et prévision des dépenses personnelles
 
-Je voulais savoir où part mon argent chaque mois, et voir si on peut prévoir ce que je vais dépenser les mois suivants. J'ai donc pris presque 4 ans de relevés (janvier 2023 à novembre 2026), je les ai nettoyés, analysés, puis j'ai testé plusieurs méthodes de prévision.
+Je voulais savoir où part mon argent chaque mois, et voir si on peut prévoir ce que je vais dépenser le mois suivant. J'ai pris presque 4 ans de relevés (janvier 2023 à novembre 2026), je les ai nettoyés, analysés, puis j'ai comparé plusieurs modèles de prévision avec un vrai protocole d'évaluation.
+
+Tout le projet est dans un seul notebook : **[money_controller.ipynb](money_controller.ipynb)**. Il est déjà exécuté, les résultats et les graphiques sont visibles directement sur GitHub.
+
+## Contenu du notebook
+
+1. Chargement et état des données brutes
+2. Nettoyage
+3. Analyse exploratoire
+4. Feature engineering
+5. Protocole d'évaluation
+6. Entraînement des modèles
+7. Résultats et comparaison
+8. Prévision des 6 prochains mois
+9. Conclusion
 
 ## Les données
 
-Je n'avais pas envie de mettre mes vrais relevés sur GitHub, donc `data/releves_bancaires.csv` est généré par `generer_donnees.py`. J'ai essayé de coller au maximum à un vrai budget en Île-de-France (loyer, EDF plus cher l'hiver, Navigo avec les hausses chaque année, abonnements, courses, restos, vacances l'été...) et à un vrai export de banque, avec ses défauts : séparateur `;`, virgules décimales, catégories écrites de 34 façons différentes, des catégories vides et quelques doublons. Il y a une seed, donc le fichier est toujours le même.
+Je n'avais pas envie de mettre mes vrais relevés sur GitHub, donc `data/releves_bancaires.csv` est généré par `data/generer_donnees.py`. Il colle au maximum à un vrai budget en Île-de-France (loyer, EDF plus cher l'hiver, Navigo qui augmente chaque année, abonnements, courses, restos, vacances l'été...) et à un vrai export de banque, avec ses défauts : séparateur `;`, virgules décimales, catégories écrites de 34 façons différentes, 69 catégories vides et 14 doublons. Il y a une seed, donc le fichier est toujours le même.
 
 ## Lancer le projet
 
 ```
 pip install -r requirements.txt
-python generer_donnees.py
-python nettoyage.py
-python analyse.py
-python prevision.py
+jupyter notebook money_controller.ipynb
 ```
-
-La première ligne est facultative, les CSV sont déjà dans `data/`. Les résultats de la prévision sont aussi dans `resultats_prevision.txt`.
 
 ## Nettoyage
 
-J'ai supprimé les 14 doublons et ramené les catégories à 11, en passant tout en minuscules sans accents et avec une petite table de synonymes ("courses" devient "alimentation", par exemple). Pour les 69 catégories vides, je les retrouve avec des mots-clés dans le libellé (LOYER, NAVIGO, PHARMACIE...) ou, à défaut, avec la catégorie habituelle du même commerçant. J'ai aussi ajouté une colonne pour séparer les dépenses fixes (loyer, abonnements, Navigo...) du reste.
+- suppression des 14 doublons ;
+- 34 orthographes de catégories ramenées à 11 (minuscules, sans accents, table de synonymes) ;
+- les 69 catégories vides retrouvées par mots-clés dans le libellé, ou à défaut par la catégorie habituelle du commerçant ;
+- séparation des dépenses fixes (loyer, abonnements, Navigo...) et variables ;
+- repérage des achats exceptionnels (ordinateur, meuble, dentiste) avec un critère robuste par catégorie.
 
 ## Ce que montre l'analyse
 
-En moyenne je dépense 1 919 EUR par mois.
+En moyenne je dépense 1 919 EUR par mois, dont 48 % de dépenses fixes.
 
 | Catégorie | Par mois | Part |
 |---|---|---|
@@ -37,33 +50,46 @@ En moyenne je dépense 1 919 EUR par mois.
 | abonnements | 70 | 3,6 % |
 | autres (loisirs, retraits, santé, cadeaux) | 122 | 6,3 % |
 
-Logement et courses font plus de 60 % du budget, et presque la moitié (48 %) part en dépenses fixes avant même que je fasse un achat. Ce qui m'a le plus surpris, ce sont les restos : 238 EUR par mois, dont environ 52 EUR rien qu'en Uber Eats et Deliveroo. Si je dois économiser quelque part, c'est là.
+Les restos m'ont surpris : 238 EUR par mois, dont 53 EUR en livraison. Janvier (soldes), juin (réservation des vacances) et septembre (rentrée) sont les mois les plus chers, et le samedi est de loin le jour où je dépense le plus.
 
-Côté saison, il y a trois mois plus chers que les autres : septembre (+16 %, la rentrée, et l'ordi acheté en 2024), juin (+13 %, je réserve les vacances un mois avant) et janvier (+11 %, les soldes). Août est l'un des moins chers puisque je ne suis pas là une partie du mois. Et contrairement à ce que je pensais, décembre n'a rien d'exceptionnel.
+## Feature engineering
 
-Le samedi est de loin le jour où je dépense le plus, et le week-end représente 36 % des dépenses variables alors qu'il ne fait que 29 % des jours.
+Le but est de prévoir, à la fin d'un mois, la dépense totale du mois suivant. Les variables n'utilisent que ce qui est connu à ce moment-là (tout l'historique est décalé d'un mois pour éviter les fuites) :
 
-## Prévision
+- moyennes glissantes sur 3, 6 et 12 mois de la dépense courante (hors fixe et hors achats exceptionnels) et volatilité sur 6 mois ;
+- dépense du mois précédent et du même mois l'an dernier ;
+- fixe prévu du mois (loyer, abonnements et échéancier connus d'avance) ;
+- calendrier : nombre de jours de week-end, encodage cyclique du mois, indicateurs rentrée / juin / soldes / été, tendance.
 
-J'ai gardé les 6 derniers mois (juin à novembre 2026) pour tester, et vérifié en plus avec une validation glissante sur les 12 derniers mois (on prévoit chaque mois à partir de tout ce qui précède). J'ai essayé 11 méthodes, des plus simples (dernier mois, moyennes) jusqu'à Holt-Winters, SARIMA et une régression Ridge.
+J'ai aussi testé une deuxième approche au niveau du jour (environ 1 400 lignes au lieu de 41) avec des variables calendaires, en sommant ensuite les prévisions journalières.
 
-| Méthode | Erreur moyenne (test 6 mois) | Erreur moyenne (glissante) |
-|---|---|---|
-| Moyenne 12 mois | 136 EUR | 132 EUR |
-| Moyenne mobile 3 mois | 117 EUR | 166 EUR |
-| Naïf saisonnier | 183 EUR | 209 EUR |
-| Ridge tendance + mois | 196 EUR | 206 EUR |
-| SARIMA | 243 EUR | 251 EUR |
-| Holt-Winters | 250 EUR | 254 EUR |
+## Évaluation
 
-Je m'attendais à ce que Holt-Winters ou SARIMA gagnent vu la saisonnalité, mais c'est l'inverse : les modèles saisonniers sont les pires. Avec seulement 3 ans d'historique, ils apprennent des événements ponctuels (l'ordi de septembre 2024 par exemple) et les répètent l'année d'après. J'ai aussi testé une idée qui me paraissait maligne, prévoir le fixe à part puisque je le connais et ne modéliser que le variable, mais elle sous-estime trop.
+- Réglage des hyperparamètres avec `GridSearchCV` et `TimeSeriesSplit` sur la période d'entraînement seulement.
+- Évaluation finale en validation glissante sur les 12 derniers mois (décembre 2025 à novembre 2026) : chaque mois, le modèle est réentraîné sur tout le passé puis prévoit le mois suivant.
+- Métriques : MAE, RMSE, MAPE, biais et gain par rapport à la prévision naïve.
 
-Je garde la moyenne des 12 derniers mois, la plus régulière sur les deux validations, avec une erreur autour de 130 EUR (moins de 7 %). Elle prévoit 1 930 EUR par mois de décembre 2026 à mai 2027, à environ 190 EUR près, donc à peu près 11 600 EUR sur 6 mois.
+| Modèle | MAE | RMSE | MAPE | Gain vs naïf |
+|---|---|---|---|---|
+| Moyenne 12 mois | 132 EUR | 179 EUR | 6,6 % | 41 % |
+| Gradient Boosting | 139 EUR | 185 EUR | 7,2 % | 38 % |
+| Ridge | 149 EUR | 183 EUR | 7,6 % | 34 % |
+| Random Forest | 151 EUR | 201 EUR | 7,8 % | 33 % |
+| Random Forest journalier | 176 EUR | 234 EUR | 9,2 % | 21 % |
+| Naïf saisonnier (N-12) | 209 EUR | 293 EUR | 11,0 % | 6 % |
+| Naïf (mois précédent) | 223 EUR | 263 EUR | 11,6 % | 0 % |
+| SARIMA | 250 EUR | 346 EUR | 13,5 % | -12 % |
+| Holt-Winters | 260 EUR | 345 EUR | 13,8 % | -16 % |
+
+## Conclusion
+
+Les modèles de machine learning battent nettement les références naïves et les modèles de séries temporelles, mais pas la simple moyenne des 12 derniers mois. L'écart avec le Gradient Boosting (7 EUR sur 12 mois) n'est pas significatif, donc je garde le modèle le plus simple. Avec seulement 41 mois exploitables et une grosse part de variations imprévisibles d'un mois à l'autre, il y a trop peu de signal pour qu'un modèle complexe fasse mieux. Holt-Winters et SARIMA sont les pires : ils recopient les événements ponctuels de l'année précédente.
+
+Prévision retenue : environ **1 930 EUR par mois** de décembre 2026 à mai 2027, soit 11 600 EUR sur 6 mois, avec un risque plutôt orienté à la hausse.
 
 ## Pour aller plus loin
 
-- Plus d'historique, pour laisser une vraie chance aux modèles saisonniers
+- Plus d'historique pour laisser une vraie chance aux modèles saisonniers et au machine learning
 - Prévoir catégorie par catégorie plutôt que le total
-- Retirer les grosses dépenses exceptionnelles avant d'entraîner
 - Ajouter les revenus pour suivre l'épargne
-- Catégoriser les transactions avec un petit modèle de NLP au lieu de mots-clés
+- Catégoriser les transactions avec un petit classifieur de libellés au lieu de mots-clés

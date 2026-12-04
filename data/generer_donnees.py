@@ -1,5 +1,6 @@
 import random
 from datetime import date, timedelta
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -158,5 +159,5 @@ df = pd.concat([df, doublons]).sort_values("Date", kind="stable").reset_index(dr
 df["Date"] = pd.to_datetime(df["Date"]).dt.strftime("%d/%m/%Y")
 df["Montant"] = df["Montant"].map(lambda x: "{:.2f}".format(x).replace(".", ","))
 
-df.to_csv("data/releves_bancaires.csv", sep=";", index=False, encoding="utf-8")
+df.to_csv(Path(__file__).parent / "releves_bancaires.csv", sep=";", index=False, encoding="utf-8")
 print(len(df), "lignes ecrites")
