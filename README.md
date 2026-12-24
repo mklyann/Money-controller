@@ -45,4 +45,4 @@ jupyter notebook money_controller.ipynb
 
 ## Outils
 
-Python, pandas, NumPy, scikit-learn, statsmodels, Matplotlib, seaborn, Jupyter.
+Python, pandas, NumPy, scikit-learn, statsmodels, Matplotlib, Jupyter.
