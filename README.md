@@ -20,8 +20,8 @@ Je ne voulais pas publier mes vrais relevés, donc `data/releves_bancaires.csv` 
 
 1. **Nettoyage** : doublons, normalisation des catégories, catégories vides retrouvées à partir du libellé, séparation fixe / variable, repérage des achats exceptionnels
 2. **Analyse exploratoire** : catégories, évolution mensuelle, saisonnalité, jours de la semaine
-3. **Feature engineering** : moyennes glissantes décalées pour éviter les fuites de données, dépense du mois précédent et de l'an dernier, fixe prévu, variables calendaires ; une seconde approche au niveau du jour
-4. **Modèles** : références naïves, Holt-Winters, SARIMA, Ridge, Random Forest, Gradient Boosting, Random Forest journalier
+3. **Feature engineering** : moyennes glissantes décalées pour éviter les fuites de données, dépense du mois précédent et de l'an dernier, fixe prévu, variables calendaires
+4. **Modèles** : références naïves, Holt-Winters, SARIMA, Ridge, Random Forest, Gradient Boosting
 5. **Évaluation** : réglage des hyperparamètres par `GridSearchCV` et `TimeSeriesSplit`, puis validation glissante sur les 12 derniers mois avec MAE, RMSE, MAPE et biais
 6. **Prévision** des 6 mois suivants avec un intervalle tiré des erreurs observées
 7. **Budget annuel nécessaire** pour 2027 à 2029 : hausse des prix estimée poste par poste par régression (courses, loyer, Navigo, abonnements), validation sur les années passées et intervalle par bootstrap
